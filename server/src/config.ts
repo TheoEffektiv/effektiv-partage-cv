@@ -1,0 +1,25 @@
+import { z } from 'zod';
+
+const schema = z.object({
+  PUBLIC_URL: z.string().url().default('http://localhost:3000'),
+  PORT: z.coerce.number().default(3000),
+  DATABASE_URL: z.string().min(1),
+  JARVI_API_KEY: z.string().default(''),
+  JARVI_API_URL: z.string().url().default('https://functions.prod.jarvi.tech/v1/public-api'),
+  SYNC_INTERVAL_SECONDS: z.coerce.number().min(30).default(120),
+  // false : les retours clients restent en file d'attente sans être écrits dans Jarvi (tests)
+  JARVI_WRITE_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  JARVI_HISTORY_SUBTYPE_NAME: z.string().default('Présentation Client'),
+  CONSULTANT_EMAIL_DOMAIN: z.string().default('effektiv.fr'),
+  SMTP_HOST: z.string().default(''),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASSWORD: z.string().default(''),
+  MAIL_FROM: z.string().default('Effektiv Recrutement <recrutement@effektiv.fr>'),
+  COOKIE_SECRET: z.string().default('dev-secret-change-me-dev-secret-change-me'),
+  NODE_ENV: z.string().default('development'),
+});
+
+export const config = schema.parse(process.env);
+export const isProd = config.NODE_ENV === 'production';
+export const publicUrl = config.PUBLIC_URL.replace(/\/$/, '');
