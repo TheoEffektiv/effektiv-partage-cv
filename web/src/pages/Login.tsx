@@ -27,7 +27,7 @@ export function Login() {
   return (
     <div className="center-page">
       <div className="card login-card">
-        <img src="/logo-effektiv.png" alt="Effektiv" width={64} height={64} />
+        <img src={`${import.meta.env.BASE_URL}logo-effektiv.png`} alt="Effektiv" width={64} height={64} />
         <h1 className="display">Partage de profils</h1>
         {sent ? (
           <p>

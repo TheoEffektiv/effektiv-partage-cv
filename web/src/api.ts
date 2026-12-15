@@ -6,6 +6,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Retour à l'accueil (remplacé dans la version de démonstration, qui n'a pas de page d'accueil). */
+export const nav = {
+  home: () => {
+    window.location.href = '/';
+  },
+};
+
 export async function api<T = any>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
   const res = await fetch(path, {
     method: opts.method ?? 'GET',
@@ -15,7 +22,7 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) {
-    window.location.href = '/';
+    nav.home();
     throw new ApiError('Session expirée', 401);
   }
   if (!res.ok) throw new ApiError(data.error ?? 'Une erreur est survenue', res.status);

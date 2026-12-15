@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, debounce, relative, stars, useLiveEvents } from '../api';
+import { api, debounce, nav, relative, stars, useLiveEvents } from '../api';
 import { CandidateView, type Candidate, type Comment, type Feedback } from '../components/CandidateView';
 
 interface Project {
@@ -59,13 +59,13 @@ export function ConsultantApp() {
 
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
-    window.location.href = '/';
+    nav.home();
   }
 
   return (
     <>
       <header className="topbar">
-        <img src="/logo-effektiv.png" alt="Effektiv" width={40} height={40} />
+        <img src={`${import.meta.env.BASE_URL}logo-effektiv.png`} alt="Effektiv" width={40} height={40} />
         <div className="brand">ESPACE CONSULTANT</div>
         <div className="grow" />
         <span className="small muted">{me?.name}</span>
@@ -324,7 +324,7 @@ function ProjectPanel({ projectId, meta, onSaved }: { projectId: string; meta: {
         <section className="card">
           <h2>4. Clients invités</h2>
           <p className="small muted" style={{ margin: '0 0 10px' }}>
-            Contacts rattachés au projet dans Jarvi. L'invitation part de recrutement@effektiv.fr avec un lien de connexion personnel.
+            Contacts rattachés au projet dans Jarvi. L'invitation part à votre nom, avec un lien de connexion personnel ; les réponses arrivent dans votre boîte. Ensuite, chaque nouveau profil partagé leur est signalé par email.
           </p>
           {detail.contacts.map((c) => (
             <div key={c.profileId} className="row" style={{ padding: '10px 0', borderBottom: '1px solid var(--line-soft)' }}>

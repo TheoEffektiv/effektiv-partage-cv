@@ -12,8 +12,9 @@
     "dev:web": "vite --config web/vite.config.ts",
     "build": "vite build --config web/vite.config.ts && tsc -p server/tsconfig.json",
     "start": "node server/dist/index.js",
-    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
-    "test": "DATABASE_URL=postgres://test JARVI_API_KEY=test node --import tsx --test server/test/*.test.ts"
+    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit && tsc -p web/demo/tsconfig.json --noEmit",
+    "test": "DATABASE_URL=postgres://test JARVI_API_KEY=test node --import tsx --test server/test/*.test.ts",
+    "build:demo": "vite build --config web/demo/vite.config.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

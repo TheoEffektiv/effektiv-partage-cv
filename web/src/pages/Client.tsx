@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, debounce, stars, useLiveEvents } from '../api';
+import { api, debounce, nav, stars, useLiveEvents } from '../api';
 import { CandidateView, type Candidate, type Feedback } from '../components/CandidateView';
 
 interface Me { name: string; email: string; shares: { id: string; projectName: string; companyName: string; consultantName: string; waiting: number; total: number }[] }
@@ -53,7 +53,7 @@ export function ClientApp() {
 
   async function logout() {
     await api('/api/auth/logout', { method: 'POST' });
-    window.location.href = '/';
+    nav.home();
   }
 
   const myFeedback = (c: Candidate) => c.feedback.find((f) => f.isMe);
@@ -73,7 +73,7 @@ export function ClientApp() {
   return (
     <>
       <header className="topbar">
-        <img src="/logo-effektiv.png" alt="Effektiv" width={40} height={40} />
+        <img src={`${import.meta.env.BASE_URL}logo-effektiv.png`} alt="Effektiv" width={40} height={40} />
         <div>
           <div className="brand">VOS CANDIDATS</div>
           <div className="small muted">Proposés par Effektiv{data ? ` · votre consultant : ${data.share.consultantName}` : ''}</div>
@@ -176,7 +176,7 @@ function FeedbackForm({ shareId, candidate, mine, onSaved }: { shareId: string; 
         method: 'PUT',
         body: { rating: next.rating, decision: next.decision, refusalReason: reason || null, meetingDate: meetingDate || null, availability: availability || null },
       });
-      setStatus('Enregistré · votre consultant est prévenu');
+      setStatus('Enregistré · transmis à votre consultant');
       onSaved();
     } catch (e) {
       setStatus((e as Error).message);
