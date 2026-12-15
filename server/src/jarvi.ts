@@ -114,7 +114,8 @@ export interface CandidateData {
   emails: string[];
   phones: string[];
   skills: string[];
-  positions: { title: string; company: string; start: string | null; end: string | null; description: string }[];
+  /** Années d'expérience professionnelle, calculées à partir du parcours (périodes qui se chevauchent comptées une fois). */
+  experienceYears: number | null;
   educations: { school: string; degree: string; start: string | null; end: string | null }[];
   files: { id: string; name: string; mimeType: string }[];
   customFields: Record<string, { name: string; type: string; values: string[]; numeric: number | null }>;
@@ -257,7 +258,7 @@ const PROFILE_DETAILS = `
   emailAddresses(where: { deletedAt: { _is_null: true } }) { email }
   phoneNumbers(where: { deletedAt: { _is_null: true } }) { number }
   skills { name }
-  positions(order_by: { startDate: desc_nulls_last }, limit: 15) { title companyName startDate endDate description }
+  positions(limit: 100) { startDate endDate }
   educations(order_by: { startDate: desc_nulls_last }, limit: 10) { schoolName degreeName fieldOfStudy startDate endDate }
   files(where: { deletedAt: { _is_null: true } }, order_by: { createdAt: desc }) { file { id name mimeType } }
   fieldsValues(where: { deletedAt: { _is_null: true } }) { fieldId value valueNumeric field { name type } fieldValue { name } location { formattedAddress } }
@@ -269,9 +270,37 @@ function linkedinUrl(p: any): string | null {
   return null;
 }
 
+/** Champs Jarvi qui ne doivent jamais pouvoir être montrés au client (notes internes d'entretien). */
+const EXCLUDED_FIELD_NAMES = ['notes'];
+export const normalizeFieldName = (name: string) => name.trim().replace(/\s*:\s*$/, '').toLowerCase();
+export const isExcludedField = (name: string) => EXCLUDED_FIELD_NAMES.includes(normalizeFieldName(name));
+
+/** Durée cumulée des expériences, en années entières ; un poste sans date de fin compte jusqu'à aujourd'hui. */
+export function experienceYears(positions: { startDate?: string | null; endDate?: string | null }[], now = Date.now()): number | null {
+  const ranges = positions
+    .filter((x) => x.startDate)
+    .map((x) => [new Date(x.startDate!).getTime(), Math.min(x.endDate ? new Date(x.endDate).getTime() : now, now)] as [number, number])
+    .filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b) && b > a)
+    .sort((x, y) => x[0] - y[0]);
+  if (!ranges.length) return null;
+  let total = 0;
+  let [curStart, curEnd] = ranges[0];
+  for (const [a, b] of ranges.slice(1)) {
+    if (a <= curEnd) curEnd = Math.max(curEnd, b);
+    else {
+      total += curEnd - curStart;
+      [curStart, curEnd] = [a, b];
+    }
+  }
+  total += curEnd - curStart;
+  return Math.floor(total / (365.25 * 24 * 3600 * 1000));
+}
+
 export function normalizeProfile(p: any): CandidateData {
   const customFields: CandidateData['customFields'] = {};
   for (const fv of p.fieldsValues ?? []) {
+    // Champs internes jamais partagés : on ne les copie même pas dans la plateforme.
+    if (isExcludedField(fv.field?.name ?? '')) continue;
     const entry = (customFields[fv.fieldId] ??= { name: fv.field?.name ?? '', type: fv.field?.type ?? '', values: [], numeric: null });
     const v = fv.fieldValue?.name ?? fv.location?.formattedAddress ?? fv.value;
     if (v != null && v !== '') entry.values.push(String(v));
@@ -287,7 +316,7 @@ export function normalizeProfile(p: any): CandidateData {
     emails: unique((p.emailAddresses ?? []).map((e: any) => String(e.email ?? '').toLowerCase())),
     phones: unique((p.phoneNumbers ?? []).map((n: any) => n.number)),
     skills: unique((p.skills ?? []).map((s: any) => s.name)),
-    positions: (p.positions ?? []).map((x: any) => ({ title: x.title ?? '', company: x.companyName ?? '', start: x.startDate, end: x.endDate, description: x.description ?? '' })),
+    experienceYears: experienceYears(p.positions ?? []),
     educations: (p.educations ?? []).map((x: any) => ({
       school: x.schoolName ?? '',
       degree: [x.degreeName, x.fieldOfStudy].filter(Boolean).join(' – '),

@@ -24,7 +24,7 @@ export interface Candidate {
   emails?: string[];
   phones?: string[];
   skills?: string[];
-  positions?: { title: string; company: string; start: string | null; end: string | null; description: string }[];
+  experienceYears?: number | null;
   educations?: { school: string; degree: string; start: string | null; end: string | null }[];
   hasCv: boolean;
   documents?: { id: string; name: string }[];
@@ -83,6 +83,7 @@ export function CandidateView({ candidate: c, fileUrl, children }: { candidate: 
 
       <div className="facts" style={{ margin: '18px 0' }}>
         {c.location && <Fact label="Localisation" value={c.location} />}
+        {c.experienceYears != null && <Fact label="Expérience" value={c.experienceYears < 1 ? "Moins d'un an" : `${c.experienceYears} an${c.experienceYears > 1 ? 's' : ''}`} />}
         {shortFields.map((f) => (
           <Fact key={f.key} label={f.label} value={fieldValue(f)} />
         ))}
@@ -129,19 +130,6 @@ export function CandidateView({ candidate: c, fileUrl, children }: { candidate: 
         </div>
       ))}
 
-      {c.positions && c.positions.length > 0 && (
-        <details style={{ marginBottom: 10 }}>
-          <summary className="section-title" style={{ cursor: 'pointer' }}>
-            Expériences ({c.positions.length})
-          </summary>
-          {c.positions.map((p, i) => (
-            <div key={i} className="timeline-item">
-              <strong>{p.title}</strong> {p.company && <>· {p.company}</>} <span className="muted small">{yearRange(p.start, p.end)}</span>
-              {p.description && <div className="small muted">{p.description}</div>}
-            </div>
-          ))}
-        </details>
-      )}
       {c.educations && c.educations.length > 0 && (
         <details style={{ marginBottom: 10 }}>
           <summary className="section-title" style={{ cursor: 'pointer' }}>

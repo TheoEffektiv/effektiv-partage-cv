@@ -1,4 +1,4 @@
-import type { CandidateData, JarviField } from './jarvi.js';
+import { isExcludedField, normalizeFieldName, type CandidateData, type JarviField } from './jarvi.js';
 
 /**
  * Catalogue des informations qu'un consultant peut choisir de montrer au client,
@@ -20,21 +20,33 @@ const STANDARD: FieldOption[] = [
   { key: 'linkedin', label: 'Lien LinkedIn', defaultOn: true, hiddenWhenAnonymous: true },
   { key: 'location', label: 'Localisation', defaultOn: true, hiddenWhenAnonymous: false },
   { key: 'contact', label: 'Email et téléphone', defaultOn: false, hiddenWhenAnonymous: true },
-  { key: 'skills', label: 'Compétences', defaultOn: true, hiddenWhenAnonymous: false },
-  { key: 'positions', label: 'Expériences', defaultOn: true, hiddenWhenAnonymous: false },
+  { key: 'skills', label: 'Compétences', defaultOn: false, hiddenWhenAnonymous: false },
+  { key: 'experience', label: "Années d'expérience", defaultOn: true, hiddenWhenAnonymous: false },
   { key: 'educations', label: 'Formations', defaultOn: true, hiddenWhenAnonymous: false },
 ];
+
+/** Nom affiché pour certains champs Jarvi (clé : nom Jarvi en minuscules, sans « : » final). */
+const FIELD_LABELS: Record<string, string> = {
+  "a l'écoute à partir du": 'Disponibilité',
+};
+/** Champs Jarvi décochés par défaut lors d'un nouveau partage. */
+const DEFAULT_OFF = ['tags'];
 
 export function fieldCatalog(customFields: JarviField[]): FieldOption[] {
   return [
     ...STANDARD,
-    ...customFields.map((f) => ({
-      key: `cf:${f.id}`,
-      label: f.name.replace(/\s*:\s*$/, ''),
-      // Les notes libres peuvent contenir des informations internes : décochées par défaut.
-      defaultOn: f.type !== 'richtext',
-      hiddenWhenAnonymous: false,
-    })),
+    ...customFields
+      .filter((f) => !isExcludedField(f.name))
+      .map((f) => {
+        const norm = normalizeFieldName(f.name);
+        return {
+          key: `cf:${f.id}`,
+          label: FIELD_LABELS[norm] ?? f.name.replace(/\s*:\s*$/, ''),
+          // Les textes libres peuvent contenir des informations internes : décochés par défaut.
+          defaultOn: f.type !== 'richtext' && !DEFAULT_OFF.includes(norm),
+          hiddenWhenAnonymous: false,
+        };
+      }),
   ];
 }
 
@@ -64,7 +76,7 @@ export interface ProjectedCandidate {
   emails?: string[];
   phones?: string[];
   skills?: string[];
-  positions?: CandidateData['positions'];
+  experienceYears?: number | null;
   educations?: CandidateData['educations'];
   hasCv: boolean;
   documents?: { id: string; name: string }[];
@@ -95,7 +107,7 @@ export function projectCandidate(
     out.phones = d.phones;
   }
   if (allowed.has('skills')) out.skills = d.skills;
-  if (allowed.has('positions')) out.positions = d.positions;
+  if (allowed.has('experience')) out.experienceYears = d.experienceYears;
   if (allowed.has('educations')) out.educations = d.educations;
   if (allowed.has('documents')) {
     const cv = pickCv(d.files);

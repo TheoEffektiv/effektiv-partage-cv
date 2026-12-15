@@ -1,18 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fieldCatalog, fileAllowed, projectCandidate } from '../src/fields.ts';
-import type { CandidateData } from '../src/jarvi.ts';
+import { experienceYears, type CandidateData } from '../src/jarvi.ts';
 
 const catalog = fieldCatalog([
   { id: 'f-salary', name: 'Salaire', type: 'multiplechoice', order: 1 },
   { id: 'f-notes', name: 'Notes', type: 'richtext', order: 2 },
+  { id: 'f-tags', name: 'TAGS', type: 'multiplechoice', order: 3 },
+  { id: 'f-dispo', name: "A l'écoute à partir du :", type: 'date', order: 4 },
+  { id: 'f-rapport', name: 'Notes rapport de Mission', type: 'text', order: 5 },
 ]);
 
 const data: CandidateData = {
   firstName: 'Camille', lastName: 'Martin', headline: 'Développeuse',
   linkedinUrl: 'https://www.linkedin.com/in/camille', location: 'Lyon',
   emails: ['camille@example.com'], phones: ['0600000000'], skills: ['PHP'],
-  positions: [], educations: [],
+  experienceYears: 7, educations: [],
   files: [{ id: 'cv1', name: 'cv.pdf', mimeType: 'application/pdf' }, { id: 'doc2', name: 'synthese.docx', mimeType: 'application/msword' }],
   customFields: {
     'f-salary': { name: 'Salaire', type: 'multiplechoice', values: ['45/50'], numeric: null },
@@ -50,7 +53,26 @@ test('téléchargement : seul le CV coché est autorisé, les autres documents s
   assert.equal(fileAllowed(data, 'inconnu', catalog, all, false), false);
 });
 
-test('les notes libres sont décochées par défaut', () => {
-  assert.equal(catalog.find((f) => f.key === 'cf:f-notes')?.defaultOn, false);
-  assert.equal(catalog.find((f) => f.key === 'contact')?.defaultOn, false);
+test('réglages par défaut : compétences, TAGS et coordonnées décochés ; « Notes » jamais proposé', () => {
+  const byKey = new Map(catalog.map((f) => [f.key, f]));
+  assert.equal(byKey.has('cf:f-notes'), false);
+  assert.equal(byKey.get('skills')?.defaultOn, false);
+  assert.equal(byKey.get('cf:f-tags')?.defaultOn, false);
+  assert.equal(byKey.get('contact')?.defaultOn, false);
+  assert.equal(byKey.get('experience')?.defaultOn, true);
+  assert.equal(byKey.get('cf:f-rapport')?.defaultOn, true);
+  assert.equal(byKey.get('cf:f-dispo')?.label, 'Disponibilité');
+});
+
+test('« Notes » reste invisible même si un ancien partage l’avait coché', () => {
+  const out = projectCandidate(row, catalog, ['cf:f-notes'], false);
+  assert.equal(out.fields.length, 0);
+});
+
+test("années d'expérience : périodes cumulées, chevauchements comptés une fois", () => {
+  const now = Date.parse('2026-12-15');
+  assert.equal(experienceYears([], now), null);
+  assert.equal(experienceYears([{ startDate: '2016-01-01', endDate: '2019-01-01' }, { startDate: '2018-01-01', endDate: '2021-01-01' }], now), 5);
+  assert.equal(experienceYears([{ startDate: '2016-01-01', endDate: '2018-01-01' }, { startDate: '2020-01-01', endDate: null }], now), 8);
+  assert.equal(experienceYears([{ startDate: '2026-06-01', endDate: null }], now), 0);
 });
