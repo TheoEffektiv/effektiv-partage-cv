@@ -5,7 +5,7 @@ Plateforme qui permet aux consultants d'Effektiv de partager des profils candida
 - **Côté consultant** : pour chaque projet Jarvi, il choisit les statuts à partager, masque au besoin certains profils, choisit les informations visibles (avec un mode anonyme) et invite par email les contacts clients rattachés au projet.
 - **Côté client** : connexion par lien magique (sans mot de passe). Le client consulte les profils, les note de 1 à 5, les valide, les refuse avec un motif, demande à les rencontrer (date d'entretien, disponibilités) et commente. Ses collègues voient ses avis.
 - **Temps réel** : les écrans se mettent à jour instantanément. Les nouveaux candidats d'un statut partagé apparaissent chez le client en moins de 2 minutes.
-- **Retour dans Jarvi** : chaque décision et chaque commentaire du client est écrit dans l'historique du candidat (type d'interaction « Présentation Client »), et le consultant reçoit un email.
+- **Retour dans Jarvi** : chaque décision et chaque commentaire du client est écrit dans l'historique du candidat (interaction « Présentation Client » quand le client valide ou veut rencontrer le profil, ce qui déclenche l'automatisation Jarvi de passage au statut Présentation ; interaction « Autres » pour les refus, notes et commentaires, qui ne déclenche rien), et le consultant reçoit un email.
 - **Fermeture automatique** : dès qu'un projet passe en « Archivé », « Terminé » ou « Standby » dans Jarvi, le client ne voit plus rien.
 
 ## Architecture

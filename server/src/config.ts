@@ -9,7 +9,10 @@ const schema = z.object({
   SYNC_INTERVAL_SECONDS: z.coerce.number().min(30).default(120),
   // false : les retours clients restent en file d'attente sans être écrits dans Jarvi (tests)
   JARVI_WRITE_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
-  JARVI_HISTORY_SUBTYPE_NAME: z.string().default('Présentation Client'),
+  // Type d'interaction Jarvi quand le client valide (ou veut rencontrer) un profil : peut déclencher une automatisation de statut.
+  JARVI_HISTORY_SUBTYPE_VALIDATED: z.string().default('Présentation Client'),
+  // Type d'interaction pour tous les autres retours (refus, note, commentaire) : ne doit déclencher aucun changement de statut.
+  JARVI_HISTORY_SUBTYPE_OTHER: z.string().default('Autres'),
   CONSULTANT_EMAIL_DOMAIN: z.string().default('effektiv.fr'),
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().default(587),

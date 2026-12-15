@@ -17,6 +17,8 @@ export interface HistoryPayload {
   authorName: string;      // contact client
   companyName: string;
   lines: string[];         // texte brut, une ligne par élément
+  /** 'validated' : le client vient de valider ou de demander à rencontrer → interaction « Présentation Client ». */
+  kind?: 'validated' | 'other';
   occurredAt: string;
 }
 
@@ -30,6 +32,11 @@ function toHtml(p: HistoryPayload): string {
   return head + p.lines.map((l) => `<p>${escapeHtml(l)}</p>`).join('') + '<p><em>Via la plateforme de partage de profils Effektiv</em></p>';
 }
 
+/** Type d'interaction Jarvi selon le retour. Un ancien retour sans type précisé est classé « autre » (ne déclenche rien). */
+export async function historySubtype(kind: 'validated' | 'other'): Promise<string | null> {
+  return meta.historySubtypeId(kind === 'validated' ? config.JARVI_HISTORY_SUBTYPE_VALIDATED : config.JARVI_HISTORY_SUBTYPE_OTHER);
+}
+
 let flushing = false;
 
 export async function flushOutbox(): Promise<void> {
@@ -40,9 +47,9 @@ export async function flushOutbox(): Promise<void> {
       `SELECT id, payload, attempts FROM jarvi_outbox WHERE done_at IS NULL AND attempts < 20 ORDER BY id LIMIT 50`,
     );
     if (!rows.length) return;
-    const subTypeId = await meta.historySubtypeId(config.JARVI_HISTORY_SUBTYPE_NAME);
     for (const row of rows) {
       try {
+        const subTypeId = await historySubtype(row.payload.kind ?? 'other');
         await jarvi.createHistoryEntry({
           profileId: row.payload.profileId,
           projectId: row.payload.projectId,

@@ -347,11 +347,11 @@ export async function fetchSharedCandidates(projectId: string, stageIds: string[
 
 // ---------- Écritures ----------
 
-export async function fetchHistorySubtypeId(name: string): Promise<string | null> {
+export async function fetchHistorySubtypes(): Promise<{ id: string; name: string }[]> {
   const data = await gql<{ historyentries_subtypes: { id: string; name: string }[] }>(
     `query subtypes { historyentries_subtypes(where: { deletedAt: { _is_null: true } }) { id name } }`,
   );
-  return data.historyentries_subtypes.find((s) => s.name.trim().toLowerCase() === name.trim().toLowerCase())?.id ?? null;
+  return data.historyentries_subtypes;
 }
 
 export interface HistoryEntryInput {

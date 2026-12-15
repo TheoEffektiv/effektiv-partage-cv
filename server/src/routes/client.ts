@@ -13,6 +13,13 @@ import { addActivity, DECISION_LABELS, listComments, listFeedback } from '../ser
 
 const uuid = z.string().uuid();
 
+/** Le client vient-il de valider le profil ? « Je veux le rencontrer » compte comme une validation.
+ *  Passer de « Validé » à « Je veux le rencontrer » n'en refait pas une seconde. */
+export function isValidation(decision: string | null, previous: string | null): boolean {
+  const positive = (d: string | null) => d === 'validated' || d === 'meet';
+  return positive(decision) && !positive(previous);
+}
+
 /** Partages auxquels un email client a accès : contact rattaché, invité, partage actif, projet ouvert. */
 const ACCESS_SQL = `
   SELECT s.*, c.id AS contact_id, c.name AS contact_name
@@ -147,6 +154,7 @@ export async function clientRoutes(app: FastifyInstance) {
       authorName: share.contact_name || s.subject,
       companyName: share.company_name,
       lines,
+      kind: isValidation(body.decision, before?.decision ?? null) ? 'validated' : 'other',
       occurredAt: new Date().toISOString(),
     });
     // Le consultant est prévenu par email des décisions (pas des simples changements de note).

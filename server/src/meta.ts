@@ -38,7 +38,7 @@ const TTL = 10 * 60 * 1000;
 let stagesCache: Cache<{ all: Map<string, string>; shareable: Stage[] }> | null = null;
 let fieldsCache: Cache<jarvi.JarviField[]> | null = null;
 let usersCache: Cache<jarvi.JarviUser[]> | null = null;
-let subtypeCache: Cache<string | null> | null = null;
+let subtypeCache: Cache<{ id: string; name: string }[]> | null = null;
 
 const fresh = <T>(c: Cache<T> | null): c is Cache<T> => c !== null && Date.now() - c.at < TTL;
 
@@ -70,6 +70,7 @@ export async function users(): Promise<jarvi.JarviUser[]> {
 }
 
 export async function historySubtypeId(name: string): Promise<string | null> {
-  if (!fresh(subtypeCache)) subtypeCache = { at: Date.now(), value: await jarvi.fetchHistorySubtypeId(name) };
-  return subtypeCache.value;
+  if (!fresh(subtypeCache)) subtypeCache = { at: Date.now(), value: await jarvi.fetchHistorySubtypes() };
+  const wanted = name.trim().toLowerCase();
+  return subtypeCache.value.find((t) => t.name.trim().toLowerCase() === wanted)?.id ?? null;
 }

@@ -76,3 +76,14 @@ test("années d'expérience : périodes cumulées, chevauchements comptés une f
   assert.equal(experienceYears([{ startDate: '2016-01-01', endDate: '2018-01-01' }, { startDate: '2020-01-01', endDate: null }], now), 8);
   assert.equal(experienceYears([{ startDate: '2026-06-01', endDate: null }], now), 0);
 });
+
+test('seule une validation (ou une demande de rencontre) déclenche « Présentation Client »', async () => {
+  const { isValidation } = await import('../src/routes/client.ts');
+  assert.equal(isValidation('validated', null), true);
+  assert.equal(isValidation('meet', null), true);
+  assert.equal(isValidation('meet', 'refused'), true);
+  assert.equal(isValidation('refused', null), false);
+  assert.equal(isValidation('refused', 'validated'), false);
+  assert.equal(isValidation('meet', 'validated'), false); // déjà validé : pas de seconde présentation
+  assert.equal(isValidation(null, null), false);          // simple note
+});
