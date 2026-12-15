@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --red: #d71f2b;
   --red-dark: #9e1520;
   --red-soft: #fbedee;
@@ -57,7 +58,17 @@ h1, h2, h3 { margin: 0; }
 .field input, .field select, .field textarea, .input { min-height: 40px; padding: 8px 10px; border: 1px solid #cfccc7; border-radius: 8px; background: #fff; font-size: 14px; }
 textarea { resize: vertical; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 30px; }
-.check input { width: 17px; height: 17px; accent-color: var(--red); }
+/* Cases à cocher dessinées : fond blanc et bord noir, rouges une fois cochées, quel que soit le thème de l'appareil. */
+input[type='checkbox'] { appearance: none; -webkit-appearance: none; flex: none; box-sizing: border-box; width: 18px; height: 18px; min-height: 0; max-height: 18px; padding: 0; align-self: center; vertical-align: middle; margin: 0; border: 1.5px solid #161616; border-radius: 4px; background: #fff; display: inline-grid; place-content: center; cursor: pointer; }
+input[type='checkbox']::after { content: ''; width: 10px; height: 6px; border: solid #fff; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); opacity: 0; }
+input[type='checkbox']:checked { background: var(--red); border-color: var(--red); }
+input[type='checkbox']:checked::after { opacity: 1; }
+input[type='checkbox']:disabled { border-color: #b9b6b0; background: #f1f0ee; cursor: not-allowed; }
+input[type='checkbox']:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.badge-line { margin: 0; padding: 8px 12px; border-radius: 8px; background: #f1f0ee; }
+.badge-line.validated { background: var(--green-soft); }
+.badge-line.meet { background: var(--blue-soft); }
+.badge-line.refused { background: var(--red-soft); }
 
 .center-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
 .login-card { max-width: 420px; width: 100%; display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }

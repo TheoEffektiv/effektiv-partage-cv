@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, debounce, nav, stars, useLiveEvents } from '../api';
-import { CandidateView, type Candidate, type Feedback } from '../components/CandidateView';
+import { CandidateView, teamDecision, type Candidate, type Feedback } from '../components/CandidateView';
 
 interface Me { name: string; email: string; shares: { id: string; projectName: string; companyName: string; consultantName: string; waiting: number; total: number }[] }
 interface ShareData {
@@ -57,18 +57,18 @@ export function ClientApp() {
   }
 
   const myFeedback = (c: Candidate) => c.feedback.find((f) => f.isMe);
-  // Filtres selon l'avis du client lui-même (les statuts Jarvi d'Effektiv ne le concernent pas).
+  // Filtres selon la décision commune du client (les statuts Jarvi d'Effektiv ne le concernent pas).
   const filters: { label: string; test: (c: Candidate) => boolean }[] = [
     { label: 'Tous', test: () => true },
-    { label: 'À évaluer', test: (c) => !myFeedback(c)?.decision },
-    { label: 'Validés', test: (c) => myFeedback(c)?.decision === 'validated' },
-    { label: 'À rencontrer', test: (c) => myFeedback(c)?.decision === 'meet' },
-    { label: 'Refusés', test: (c) => myFeedback(c)?.decision === 'refused' },
+    { label: 'À évaluer', test: (c) => !teamDecision(c) },
+    { label: 'Validés', test: (c) => teamDecision(c)?.decision === 'validated' },
+    { label: 'À rencontrer', test: (c) => teamDecision(c)?.decision === 'meet' },
+    { label: 'Refusés', test: (c) => teamDecision(c)?.decision === 'refused' },
   ];
   const activeFilter = filters.find((f) => f.label === filter) ?? filters[0];
   const list = (data?.candidates ?? []).filter(activeFilter.test);
   const current = data?.candidates.find((c) => c.profileId === selected) ?? null;
-  const waiting = (data?.candidates ?? []).filter((c) => !myFeedback(c)?.decision).length;
+  const waiting = (data?.candidates ?? []).filter((c) => !teamDecision(c)).length;
 
   return (
     <>
@@ -128,11 +128,19 @@ export function ClientApp() {
                 <div className="cand-list">
                   {list.map((c) => {
                     const f = myFeedback(c);
+                    const team = teamDecision(c);
                     return (
                       <button key={c.profileId} className={`cand-card ${c.profileId === selected ? 'active' : ''}`} onClick={() => setSelected(c.profileId)}>
                         <span className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
                           <strong>{c.displayName}</strong>
-                          {f?.decision ? <span className={`badge ${f.decision}`}>{f.decisionLabel}</span> : <span className="badge waiting">À évaluer</span>}
+                          {team ? (
+                            <span className={`badge ${team.decision}`} title={team.isMe ? 'Votre décision' : `Décision de ${team.contactName}`}>
+                              {team.decisionLabel}
+                              {!team.isMe && ` · ${team.contactName.split(' ')[0]}`}
+                            </span>
+                          ) : (
+                            <span className="badge waiting">À évaluer</span>
+                          )}
                         </span>
                         {c.headline && <span className="small muted clamp2" style={{ marginTop: 4 }}>{c.headline}</span>}
                         <span className="small muted" style={{ display: 'block', marginTop: 6 }}>
@@ -162,14 +170,19 @@ export function ClientApp() {
 
 function FeedbackForm({ shareId, candidate, mine, onSaved }: { shareId: string; candidate: Candidate; mine?: Feedback; onSaved: () => void }) {
   const [rating, setRating] = useState<number | null>(mine?.rating ?? null);
-  const [decision, setDecision] = useState<Feedback['decision']>(mine?.decision ?? null);
+  // La décision affichée est celle de l'équipe (la plus récente, quel que soit le collègue). `picked` : un choix en cours de confirmation.
+  const team = teamDecision(candidate);
+  const [picked, setPicked] = useState<Feedback['decision'] | undefined>(undefined);
+  useEffect(() => setPicked(undefined), [team?.updatedAt, team?.contactId]);
+  const decision = picked !== undefined ? picked : team?.decision ?? null;
   const [reason, setReason] = useState(mine?.refusalReason ?? '');
   const [meetingDate, setMeetingDate] = useState(mine?.meetingDate ?? '');
   const [availability, setAvailability] = useState(mine?.availability ?? '');
   const [status, setStatus] = useState('');
 
   async function save(patch: Partial<{ rating: number | null; decision: Feedback['decision'] }> = {}) {
-    const next = { rating, decision, ...patch };
+    // Une simple note ne touche pas à la décision : on renvoie la sienne, pas celle d'un collègue.
+    const next = { rating, decision: picked !== undefined ? picked : mine?.decision ?? null, ...patch };
     setStatus('Enregistrement…');
     try {
       await api(`/api/x/shares/${shareId}/candidates/${candidate.profileId}/feedback`, {
@@ -218,8 +231,10 @@ function FeedbackForm({ shareId, candidate, mine, onSaved }: { shareId: string; 
             className={`btn decision-btn ${d.value} ${decision === d.value ? 'on' : ''}`}
             aria-pressed={decision === d.value}
             onClick={() => {
+              // Re-cliquer retire la décision seulement si elle est la vôtre ; celle d'un collègue se remplace par un autre choix.
+              if (decision === d.value && picked === undefined && team && !team.isMe) return;
               const v = decision === d.value ? null : d.value;
-              setDecision(v);
+              setPicked(v);
               // Le refus et la rencontre se confirment avec leurs précisions ; la validation s'enregistre tout de suite.
               if (v === 'validated' || v === null) save({ decision: v });
             }}
@@ -229,7 +244,13 @@ function FeedbackForm({ shareId, candidate, mine, onSaved }: { shareId: string; 
           </button>
         ))}
       </div>
-      {decision === 'meet' && (
+      {team && !team.isMe && picked === undefined && (
+        <p className={`small badge-line ${team.decision}`}>
+          Décision de l'équipe : <strong>{team.decisionLabel}</strong> par {team.contactName}
+          {team.refusalReason ? ` · motif : ${team.refusalReason}` : ''}. Elle vaut pour tous ; choisissez une autre décision pour la remplacer.
+        </p>
+      )}
+      {decision === 'meet' && (picked !== undefined || team?.isMe) && (
         <div className="panel-blue row" style={{ alignItems: 'flex-end' }}>
           <label className="field">
             Date de l'entretien (si déjà fixée)
@@ -244,7 +265,7 @@ function FeedbackForm({ shareId, candidate, mine, onSaved }: { shareId: string; 
           </button>
         </div>
       )}
-      {decision === 'refused' && (
+      {decision === 'refused' && (picked !== undefined || team?.isMe) && (
         <div className="panel-red row" style={{ alignItems: 'flex-end' }}>
           <label className="field grow">
             Motif du refus

@@ -33,6 +33,14 @@ export interface Candidate {
   comments: Comment[];
 }
 
+/**
+ * Décision commune des collègues d'un client : la plus récente, quel que soit son auteur.
+ * Un refus d'un collègue vaut refus pour tous ; une validation vaut validation pour tous.
+ */
+export function teamDecision(c: { feedback: Feedback[] }): Feedback | null {
+  return c.feedback.filter((f) => f.decision).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] ?? null;
+}
+
 const initials = (n: string) => n.split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 function fieldValue(f: Candidate['fields'][number]): string {

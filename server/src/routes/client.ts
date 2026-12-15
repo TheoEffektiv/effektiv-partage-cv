@@ -17,7 +17,7 @@ function withoutStage<T extends { stage?: string }>(c: T): Omit<T, 'stage'> {
 }
 
 /** Le client vient-il de valider le profil ? « Je veux le rencontrer » compte comme une validation.
- *  Passer de « Validé » à « Je veux le rencontrer » n'en refait pas une seconde. */
+ *  `previous` est la décision commune des collègues : si l'un d'eux a déjà validé, pas de seconde « Présentation Client ». */
 export function isValidation(decision: string | null, previous: string | null): boolean {
   const positive = (d: string | null) => d === 'validated' || d === 'meet';
   return positive(decision) && !positive(previous);
@@ -48,7 +48,7 @@ export async function clientRoutes(app: FastifyInstance) {
     const s = sessionOf(req);
     const shares = await query(
       `${ACCESS_SQL.replace('SELECT s.*,', `SELECT s.*, (SELECT count(*)::int FROM candidates k WHERE k.share_id = s.id
-          AND NOT EXISTS (SELECT 1 FROM feedback f WHERE f.share_id = s.id AND f.jarvi_profile_id = k.jarvi_profile_id AND f.contact_id = c.id AND f.decision IS NOT NULL)) AS waiting,
+          AND NOT EXISTS (SELECT 1 FROM feedback f WHERE f.share_id = s.id AND f.jarvi_profile_id = k.jarvi_profile_id AND f.decision IS NOT NULL)) AS waiting,
           (SELECT count(*)::int FROM candidates k WHERE k.share_id = s.id) AS total,`)}
        ORDER BY s.updated_at DESC`,
       [s.subject],
@@ -126,6 +126,11 @@ export async function clientRoutes(app: FastifyInstance) {
     const before = await one(`SELECT rating, decision, refusal_reason, to_char(meeting_date, 'YYYY-MM-DD') AS meeting_date, availability FROM feedback WHERE share_id = $1 AND jarvi_profile_id = $2 AND contact_id = $3`, [
       shareId, profileId, share.contact_id,
     ]);
+    // Décision commune des collègues avant cet avis : la plus récente, quel que soit son auteur.
+    const teamBefore = await one<{ decision: string }>(
+      `SELECT decision FROM feedback WHERE share_id = $1 AND jarvi_profile_id = $2 AND decision IS NOT NULL ORDER BY updated_at DESC LIMIT 1`,
+      [shareId, profileId],
+    );
     const refusalReason = body.decision === 'refused' ? body.refusalReason || null : null;
     const meetingDate = body.decision === 'meet' ? body.meetingDate : null;
     const availability = body.decision === 'meet' ? body.availability || null : null;
@@ -157,7 +162,7 @@ export async function clientRoutes(app: FastifyInstance) {
       authorName: share.contact_name || s.subject,
       companyName: share.company_name,
       lines,
-      kind: isValidation(body.decision, before?.decision ?? null) ? 'validated' : 'other',
+      kind: isValidation(body.decision, teamBefore?.decision ?? null) ? 'validated' : 'other',
       occurredAt: new Date().toISOString(),
     });
     // Le consultant retrouve ce retour dans son récapitulatif quotidien (notify.ts) et en direct dans son espace.

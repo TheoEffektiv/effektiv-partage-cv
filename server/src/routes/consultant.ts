@@ -168,6 +168,7 @@ export async function consultantRoutes(app: FastifyInstance) {
     await sendMail({
       to: contact.email,
       ...consultantSender(s.displayName, (await meta.users()).find((u) => u.id === s.subject)?.email ?? share.owner_email),
+      jarvi: { senderUserId: s.subject, profileId: contact.jarvi_profile_id, projectId: share.jarvi_project_id },
       subject: `Vos candidats pour le poste « ${share.project_name} »`,
       title: `Bonjour ${escapeHtml(firstName)},`,
       html: `<p>${escapeHtml(s.displayName)}, de chez Effektiv, vous invite à découvrir les profils sélectionnés pour le poste <strong>${escapeHtml(share.project_name)}</strong>.</p>
@@ -228,12 +229,13 @@ ${button(link, 'Voir les candidats')}
     ]);
     const candidateName = share.anonymous ? `Candidat n° ${cand.anon_number}` : `${cand.data.firstName} ${cand.data.lastName}`;
     await addActivity(share, profileId, s.displayName, `a répondu sur ${candidateName}`, 'consultant');
-    const contacts = await query(`SELECT email FROM share_contacts WHERE share_id = $1 AND attached AND invited_at IS NOT NULL`, [share.id]);
+    const contacts = await query(`SELECT email, jarvi_profile_id FROM share_contacts WHERE share_id = $1 AND attached AND invited_at IS NOT NULL`, [share.id]);
     const senderEmail = (await meta.users()).find((u) => u.id === s.subject)?.email ?? share.owner_email;
     for (const c of contacts) {
       await sendMail({
         to: c.email,
         ...consultantSender(s.displayName, senderEmail),
+        jarvi: { senderUserId: s.subject, profileId: c.jarvi_profile_id, projectId: share.jarvi_project_id },
         subject: `Nouveau message d'Effektiv sur ${candidateName}`,
         title: `Nouveau message sur ${escapeHtml(candidateName)}`,
         html: `<p><strong>${escapeHtml(s.displayName)}</strong> : ${escapeHtml(body)}</p>${button(`${publicUrl}/client`, 'Voir la discussion')}`,

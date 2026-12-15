@@ -18,8 +18,8 @@ export async function notifyNewProfiles(shareId: string, profileIds: string[]): 
   if (!profileIds.length) return;
   const share = await one(`SELECT * FROM shares WHERE id = $1 AND enabled AND NOT project_closed`, [shareId]);
   if (!share) return;
-  const contacts = await query<{ email: string; name: string }>(
-    `SELECT email, name FROM share_contacts WHERE share_id = $1 AND attached AND invited_at IS NOT NULL`,
+  const contacts = await query<{ email: string; name: string; jarvi_profile_id: string }>(
+    `SELECT email, name, jarvi_profile_id FROM share_contacts WHERE share_id = $1 AND attached AND invited_at IS NOT NULL`,
     [shareId],
   );
   if (!contacts.length) return;
@@ -45,6 +45,7 @@ export async function notifyNewProfiles(shareId: string, profileIds: string[]): 
     await sendMail({
       to: c.email,
       ...consultantSender(consultantName, owner?.email ?? share.owner_email),
+      jarvi: { senderUserId: share.owner_user_id, profileId: c.jarvi_profile_id, projectId: share.jarvi_project_id },
       subject: n === 1 ? `Un nouveau profil pour le poste « ${share.project_name} »` : `${n} nouveaux profils pour le poste « ${share.project_name} »`,
       title: `Bonjour ${escapeHtml(firstName)},`,
       html: `<p>${escapeHtml(consultantName)} vous a partagé ${n === 1 ? 'un nouveau profil' : `${n} nouveaux profils`} pour le poste <strong>${escapeHtml(share.project_name)}</strong> :</p>

@@ -388,3 +388,49 @@ export async function createHistoryEntry(input: HistoryEntryInput): Promise<stri
   );
   return data.insert_historyentries_one.id;
 }
+
+// ---------- Envoi d'emails par Jarvi ----------
+
+/** Fiche Jarvi (non supprimée) qui porte cette adresse email : Jarvi n'envoie un email qu'à une fiche. */
+export async function findProfileIdByEmail(email: string): Promise<string | null> {
+  const data = await gql<{ email_addresses: { profileId: string }[] }>(
+    `query profileByEmail($e: String!) {
+      email_addresses(where: { email: { _ilike: $e }, deletedAt: { _is_null: true }, profile: { deletedAt: { _is_null: true } } }, limit: 1) { profileId }
+    }`,
+    { e: email.replace(/[%_\\]/g, (c) => `\\${c}`) },
+  );
+  return data.email_addresses[0]?.profileId ?? null;
+}
+
+/**
+ * Programme un email immédiat dans Jarvi : il part de la boîte mail que l'utilisateur Jarvi `senderUserId` a connectée
+ * (Outlook), et apparaît dans l'historique de la fiche destinataire, comme un email envoyé depuis Jarvi.
+ */
+export async function sendEmail(input: {
+  senderUserId: string;
+  profileId: string;
+  emailAddress: string;
+  subject: string;
+  html: string;
+  projectId?: string | null;
+  withSignature: boolean;
+}): Promise<string> {
+  const data = await gql<{ insert_messages_scheduled_one: { id: string } }>(
+    `mutation sendEmail($object: messages_scheduled_insert_input!) { insert_messages_scheduled_one(object: $object) { id } }`,
+    {
+      object: {
+        type: 'SEND_EMAIL',
+        senderId: input.senderUserId,
+        profileId: input.profileId,
+        emailAddress: input.emailAddress,
+        subject: input.subject,
+        htmlMessage: input.html,
+        projectId: input.projectId ?? null,
+        withSignature: input.withSignature,
+        isDraft: false,
+        scheduledAt: new Date().toISOString(),
+      },
+    },
+  );
+  return data.insert_messages_scheduled_one.id;
+}

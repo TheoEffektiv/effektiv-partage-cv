@@ -23,6 +23,11 @@ const schema = z.object({
   // false : ils partent de MAIL_FROM au nom du consultant, et les réponses vont au consultant.
   MAIL_SEND_AS_CONSULTANT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   CONSULTANT_EMAIL_DOMAIN: z.string().default('effektiv.fr'),
+  // jarvi : les emails partent par Jarvi, depuis la boîte mail du consultant (ou de recrutement@ pour les emails techniques).
+  // smtp : par un service d'envoi (SMTP_*). Sans l'un ni l'autre, les emails sont seulement écrits dans le journal.
+  MAIL_TRANSPORT: z.enum(['jarvi', 'smtp']).default('jarvi'),
+  // Utilisateur Jarvi qui envoie les emails techniques (liens de connexion, récapitulatif quotidien).
+  JARVI_GENERIC_SENDER_EMAIL: z.string().default('recrutement@effektiv.fr'),
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().default(587),
   SMTP_USER: z.string().default(''),

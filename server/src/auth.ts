@@ -45,7 +45,7 @@ export async function requestLoginLink(rawEmail: string): Promise<void> {
   }
 
   const contact = await one(
-    `SELECT sc.name FROM share_contacts sc JOIN shares s ON s.id = sc.share_id
+    `SELECT sc.name, sc.jarvi_profile_id FROM share_contacts sc JOIN shares s ON s.id = sc.share_id
      WHERE sc.email = $1 AND sc.attached AND sc.invited_at IS NOT NULL AND s.enabled AND NOT s.project_closed LIMIT 1`,
     [email],
   );
@@ -55,6 +55,7 @@ export async function requestLoginLink(rawEmail: string): Promise<void> {
       to: email,
       subject: 'Votre lien pour accéder à vos candidats',
       title: `Bonjour ${escapeHtml(contact.name.split(' ')[0] || '')},`,
+      jarvi: { profileId: contact.jarvi_profile_id },
       html: `<p>Voici votre lien pour retrouver les profils que nous vous avons présentés. Il est valable ${LOGIN_LINK_MINUTES} minutes.</p>${button(link, 'Voir mes candidats')}`,
     });
   }

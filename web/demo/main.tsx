@@ -85,7 +85,7 @@ function Demo() {
             ))}
           {panel === 'digest' && (
             <>
-              <p className="small muted">De : Effektiv Recrutement &lt;recrutement@effektiv.fr&gt; · à 8 h, seulement s’il y a eu des retours.</p>
+              <p className="small muted">De : recrutement@effektiv.fr (envoi par Jarvi) · à 8 h, seulement s’il y a eu des retours.</p>
               <pre className="demo-digest">{digestPreview()}</pre>
             </>
           )}

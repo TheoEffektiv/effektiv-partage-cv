@@ -418,7 +418,7 @@ function CandidateRow({ c, shared, hidden, onToggle, onOpen, canOpen }: { c: Pro
   return (
     <tr className={shared && !hidden ? '' : 'off'}>
       <td>
-        <input type="checkbox" className="check" aria-label={`Visible chez le client : ${c.name}`} disabled={!shared} checked={shared && !hidden} onChange={onToggle} style={{ width: 18, height: 18, accentColor: 'var(--red)' }} />
+        <input type="checkbox" className="check" aria-label={`Visible chez le client : ${c.name}`} disabled={!shared} checked={shared && !hidden} onChange={onToggle} />
       </td>
       <td>
         {canOpen && !hidden ? (

@@ -2,10 +2,10 @@
 
 Plateforme qui permet aux consultants d'Effektiv de partager des profils candidats avec leurs clients, à partir des projets de recrutement Jarvi.
 
-- **Emails envoyés** :
-  - au client, au nom du consultant (les réponses arrivent chez le consultant) : invitation, nouveaux profils partagés (un email groupé), réponse du consultant à un commentaire ;
+- **Emails envoyés**, par Jarvi (MAIL_TRANSPORT=jarvi) : ils partent des boîtes mail connectées à Jarvi et apparaissent dans l'historique de la fiche du destinataire.
+  - depuis la boîte du consultant, au client : invitation, nouveaux profils partagés (un email groupé), réponse à un commentaire ;
   - depuis recrutement@effektiv.fr : liens de connexion, récapitulatif quotidien des consultants (à 8 h, réglable avec DIGEST_HOUR).
-  - Avec MAIL_SEND_AS_CONSULTANT=true, les emails aux clients partent directement de l'adresse du consultant : le service d'envoi doit alors être autorisé pour tout le domaine effektiv.fr.
+  - Jarvi n'envoie qu'à une fiche Jarvi : le destinataire doit avoir une fiche avec cette adresse (c'est le cas des contacts rattachés aux projets). Sinon, la plateforme utilise le service SMTP s'il est configuré.
 - **Mise à jour** : Jarvi est vérifié toutes les 2 minutes (changements de statut) et toutes les fiches partagées sont relues chaque heure (FULL_REFRESH_MINUTES). Un projet en stand-by reste visible chez le client (STANDBY_CLOSES_SHARE=false) ; un projet archivé ne l'est plus.
 - **Côté consultant** : pour chaque projet Jarvi, il choisit les statuts à partager, masque au besoin certains profils, choisit les informations visibles (avec un mode anonyme) et invite par email les contacts clients rattachés au projet.
 - **Côté client** : connexion par lien magique (sans mot de passe). Le client consulte les profils, les note de 1 à 5, les valide, les refuse avec un motif, demande à les rencontrer (date d'entretien, disponibilités) et commente. Ses collègues voient ses avis.
@@ -21,7 +21,7 @@ Plateforme qui permet aux consultants d'Effektiv de partager des profils candida
 | Interface | React + Vite (`web/`), servie par le serveur |
 | Base de données | PostgreSQL (migrations SQL dans `server/migrations`, appliquées au démarrage) |
 | Temps réel | Server-Sent Events (`/api/events`) |
-| Emails | SMTP (Brevo, Microsoft 365…), expéditeur recrutement@effektiv.fr |
+| Emails | Par Jarvi, depuis les boîtes mail des consultants et de recrutement@effektiv.fr (SMTP en secours) |
 | Jarvi | API REST + GraphQL avec la clé privée, synchronisation toutes les 2 minutes |
 
 ### Pourquoi une vérification toutes les 2 minutes et pas un webhook ?

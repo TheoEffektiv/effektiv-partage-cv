@@ -180,7 +180,7 @@ function mail(m: Omit<DemoMail, 'at'>) {
   mails.unshift({ ...m, at: new Date().toISOString() });
   changed();
 }
-const fromConsultant = `"${CONSULTANT.name} – Effektiv" <recrutement@effektiv.fr>`;
+const fromConsultant = `${CONSULTANT.name}, depuis sa boîte mail (envoi par Jarvi)`;
 
 // ---------- Faux temps réel ----------
 
@@ -388,7 +388,7 @@ on('GET', '/api/x/me', () => ({
     const vis = visible(s.projectId);
     return {
       id: s.id, projectName: project(s.projectId).name, companyName: project(s.projectId).companyName, consultantName: CONSULTANT.name,
-      waiting: vis.filter((p) => !(db.feedback.get(p.id) ?? []).some((f) => f.contactId === ME.contactId && f.decision)).length, total: vis.length,
+      waiting: vis.filter((p) => !(db.feedback.get(p.id) ?? []).some((f) => f.decision)).length, total: vis.length,
     };
   }),
 }));

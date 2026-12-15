@@ -1,5 +1,7 @@
 import nodemailer from 'nodemailer';
 import { config } from './config.js';
+import * as jarvi from './jarvi.js';
+import * as meta from './meta.js';
 
 const transport = config.SMTP_HOST
   ? nodemailer.createTransport({
@@ -43,12 +45,51 @@ export function consultantSender(name: string, email: string | null | undefined)
   return { from: `"${cleanName} – Effektiv" <${address}>`, replyTo: email };
 }
 
-export async function sendMail(opts: { to: string; subject: string; title: string; html: string; replyTo?: string; from?: string }): Promise<void> {
-  const html = layout(opts.title, opts.html);
-  if (!transport) {
-    const links = [...opts.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
-    console.log(`[mail] (SMTP non configuré) De : ${opts.from ?? config.MAIL_FROM} — À : ${opts.to} — ${opts.subject}\n${opts.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\nLiens : ${links.join(' ')}`);
-    return;
+export interface MailOptions {
+  to: string;
+  subject: string;
+  title: string;
+  html: string;
+  replyTo?: string;
+  from?: string;
+  /** Envoi par Jarvi : utilisateur expéditeur (sinon recrutement@), fiche destinataire (sinon cherchée par email), projet. */
+  jarvi?: { senderUserId?: string | null; profileId?: string | null; projectId?: string | null };
+}
+
+function logMail(opts: MailOptions, why: string) {
+  const links = [...opts.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+  console.log(`[mail] (${why}) De : ${opts.from ?? config.MAIL_FROM} — À : ${opts.to} — ${opts.subject}\n${opts.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\nLiens : ${links.join(' ')}`);
+}
+
+/** Dans une boîte mail Outlook, un email simple passe mieux qu'une page entière : titre, texte, bouton, puis la signature du consultant. */
+const jarviBody = (title: string, html: string) => `<p><strong>${title}</strong></p>${html}`;
+
+async function sendViaJarvi(opts: MailOptions): Promise<boolean> {
+  const users = await meta.users();
+  const generic = users.find((u) => u.email === config.JARVI_GENERIC_SENDER_EMAIL.toLowerCase())?.id;
+  const senderUserId = opts.jarvi?.senderUserId || generic;
+  const profileId = opts.jarvi?.profileId || (await jarvi.findProfileIdByEmail(opts.to));
+  if (!senderUserId || !profileId) {
+    console.warn(`[mail] envoi par Jarvi impossible vers ${opts.to} : ${!profileId ? 'aucune fiche Jarvi avec cette adresse' : 'expéditeur introuvable dans Jarvi'}`);
+    return false;
   }
-  await transport.sendMail({ from: opts.from ?? config.MAIL_FROM, to: opts.to, subject: opts.subject, html, replyTo: opts.replyTo });
+  await jarvi.sendEmail({
+    senderUserId,
+    profileId,
+    emailAddress: opts.to,
+    subject: opts.subject,
+    html: jarviBody(opts.title, opts.html),
+    projectId: opts.jarvi?.projectId,
+    withSignature: senderUserId !== generic,
+  });
+  return true;
+}
+
+export async function sendMail(opts: MailOptions): Promise<void> {
+  if (config.MAIL_TRANSPORT === 'jarvi' && config.JARVI_API_KEY) {
+    if (!config.JARVI_WRITE_ENABLED) return logMail(opts, 'envoi par Jarvi désactivé');
+    if (await sendViaJarvi(opts)) return;
+  }
+  if (!transport) return logMail(opts, 'aucun service d\'envoi configuré');
+  await transport.sendMail({ from: opts.from ?? config.MAIL_FROM, to: opts.to, subject: opts.subject, html: layout(opts.title, opts.html), replyTo: opts.replyTo });
 }
