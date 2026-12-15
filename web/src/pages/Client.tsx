@@ -57,14 +57,14 @@ export function ClientApp() {
   }
 
   const myFeedback = (c: Candidate) => c.feedback.find((f) => f.isMe);
-  const filters: { label: string; test: (c: Candidate) => boolean }[] = useMemo(() => {
-    const stagesList = [...new Set((data?.candidates ?? []).map((c) => c.stage))];
-    return [
-      { label: 'Tous', test: () => true },
-      { label: 'En attente de votre avis', test: (c: Candidate) => !myFeedback(c)?.decision },
-      ...stagesList.map((s) => ({ label: s, test: (c: Candidate) => c.stage === s })),
-    ];
-  }, [data]);
+  // Filtres selon l'avis du client lui-même (les statuts Jarvi d'Effektiv ne le concernent pas).
+  const filters: { label: string; test: (c: Candidate) => boolean }[] = [
+    { label: 'Tous', test: () => true },
+    { label: 'À évaluer', test: (c) => !myFeedback(c)?.decision },
+    { label: 'Validés', test: (c) => myFeedback(c)?.decision === 'validated' },
+    { label: 'À rencontrer', test: (c) => myFeedback(c)?.decision === 'meet' },
+    { label: 'Refusés', test: (c) => myFeedback(c)?.decision === 'refused' },
+  ];
   const activeFilter = filters.find((f) => f.label === filter) ?? filters[0];
   const list = (data?.candidates ?? []).filter(activeFilter.test);
   const current = data?.candidates.find((c) => c.profileId === selected) ?? null;
@@ -136,7 +136,7 @@ export function ClientApp() {
                         </span>
                         {c.headline && <span className="small muted clamp2" style={{ marginTop: 4 }}>{c.headline}</span>}
                         <span className="small muted" style={{ display: 'block', marginTop: 6 }}>
-                          {[c.location, c.stage, f?.rating ? stars(f.rating) : null].filter(Boolean).join(' · ')}
+                          {[c.location, f?.rating ? stars(f.rating) : null].filter(Boolean).join(' · ')}
                         </span>
                       </button>
                     );

@@ -16,7 +16,7 @@ export interface Comment { id: string; authorKind: 'consultant' | 'client'; auth
 export interface Candidate {
   profileId: string;
   displayName: string;
-  stage: string;
+  stage?: string; // statut Jarvi : visible côté consultant seulement
   sharedSince: string;
   headline?: string;
   location?: string | null;
@@ -60,7 +60,7 @@ export function CandidateView({ candidate: c, fileUrl, children }: { candidate: 
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="grow">
           <div className="small muted" style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
-            {c.stage} · présenté le {formatDate(c.sharedSince)}
+            {c.stage ? `${c.stage} · ` : ''}présenté le {formatDate(c.sharedSince)}
           </div>
           <h2 className="display" style={{ fontSize: 32, margin: '4px 0 2px' }}>
             {c.displayName}

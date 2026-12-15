@@ -13,6 +13,11 @@ import { addActivity, DECISION_LABELS, listComments, listFeedback } from '../ser
 
 const uuid = z.string().uuid();
 
+function withoutStage<T extends { stage?: string }>(c: T): Omit<T, 'stage'> {
+  const { stage: _internal, ...rest } = c;
+  return rest;
+}
+
 /** Le client vient-il de valider le profil ? « Je veux le rencontrer » compte comme une validation.
  *  Passer de « Validé » à « Je veux le rencontrer » n'en refait pas une seconde. */
 export function isValidation(decision: string | null, previous: string | null): boolean {
@@ -81,7 +86,8 @@ export async function clientRoutes(app: FastifyInstance) {
       me: { contactId: share.contact_id, name: share.contact_name },
       colleagues: colleagues.map((c) => c.name),
       candidates: rows.map((r) => ({
-        ...projectCandidate(r, cat, share.fields, share.anonymous),
+        // Le statut Jarvi est interne à Effektiv : il n'est jamais envoyé au client.
+        ...withoutStage(projectCandidate(r, cat, share.fields, share.anonymous)),
         feedback: feedback.get(r.jarvi_profile_id) ?? [],
         comments: comments.filter((c) => c.jarvi_profile_id === r.jarvi_profile_id).map(({ jarvi_profile_id, ...c }) => c),
       })),
