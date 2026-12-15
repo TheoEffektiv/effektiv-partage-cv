@@ -13,6 +13,15 @@ const schema = z.object({
   JARVI_HISTORY_SUBTYPE_VALIDATED: z.string().default('Présentation Client'),
   // Type d'interaction pour tous les autres retours (refus, note, commentaire) : ne doit déclencher aucun changement de statut.
   JARVI_HISTORY_SUBTYPE_OTHER: z.string().default('Autres'),
+  // Toutes les FULL_REFRESH_MINUTES, les fiches de chaque projet partagé sont relues même sans changement de statut.
+  FULL_REFRESH_MINUTES: z.coerce.number().min(10).default(60),
+  // true : un projet en stand-by coupe l'accès du client, comme un projet archivé. false (pour l'instant) : il reste visible.
+  STANDBY_CLOSES_SHARE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  // Heure (Paris) du récapitulatif quotidien envoyé à chaque consultant.
+  DIGEST_HOUR: z.coerce.number().min(0).max(23).default(8),
+  // true : les emails aux clients partent de l'adresse du consultant (nécessite l'autorisation du domaine chez le service d'envoi).
+  // false : ils partent de MAIL_FROM au nom du consultant, et les réponses vont au consultant.
+  MAIL_SEND_AS_CONSULTANT: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
   CONSULTANT_EMAIL_DOMAIN: z.string().default('effektiv.fr'),
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().default(587),

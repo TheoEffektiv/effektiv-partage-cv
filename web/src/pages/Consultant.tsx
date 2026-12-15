@@ -223,7 +223,7 @@ function ProjectPanel({ projectId, meta, onSaved }: { projectId: string; meta: {
         <section className="card">
           <h2>1. Statuts Jarvi partagés</h2>
           <p className="small muted" style={{ margin: '0 0 12px' }}>
-            Les candidats qui arrivent dans ces statuts apparaissent automatiquement chez le client.
+            Les candidats qui arrivent dans ces statuts apparaissent automatiquement chez le client. Cocher un statut coche aussi ceux qui le suivent, pour qu’un candidat qui avance reste visible ; vous pouvez ensuite en décocher.
           </p>
           {groups.map((g) => (
             <div key={g} style={{ marginBottom: 10 }}>
@@ -236,7 +236,7 @@ function ProjectPanel({ projectId, meta, onSaved }: { projectId: string; meta: {
                   .map((s) => {
                     const on = draft.stageIds.includes(s.id);
                     return (
-                      <button key={s.id} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => update({ stageIds: toggleIn(draft.stageIds, s.id) })}>
+                      <button key={s.id} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => update({ stageIds: toggleStage(meta.stages, draft.stageIds, s.id) })}>
                         {on ? '✓' : '+'} {s.title} <span style={{ opacity: 0.75 }}>({countByStage.get(s.id) ?? 0})</span>
                       </button>
                     );
@@ -513,4 +513,20 @@ function Feed() {
       {!items.length && <p className="small muted">Les avis et commentaires de vos clients apparaîtront ici en temps réel.</p>}
     </section>
   );
+}
+
+/**
+ * Cocher un statut qui devient le premier coché de son groupe coche aussi tous les statuts suivants du groupe
+ * (un candidat qui avance reste visible chez le client). Le consultant peut ensuite en décocher.
+ */
+export function toggleStage(stages: Stage[], selected: string[], id: string): string[] {
+  if (selected.includes(id)) return selected.filter((x) => x !== id);
+  const start = stages.findIndex((s) => s.id === id);
+  if (start < 0) return [...selected, id];
+  const group = stages[start].group;
+  const sameGroup = stages.filter((s) => s.group === group);
+  const pos = sameGroup.findIndex((s) => s.id === id);
+  const earlierSelected = sameGroup.slice(0, pos).some((s) => selected.includes(s.id));
+  const add = earlierSelected ? [id] : sameGroup.slice(pos).map((s) => s.id);
+  return [...new Set([...selected, ...add])];
 }

@@ -81,6 +81,8 @@ export interface JarviProjectSummary {
   assigneeNames: string[];
   statusTitle: string;
   isArchived: boolean;
+  /** Projet fermé pour le client : archivé, ou en stand-by si STANDBY_CLOSES_SHARE. */
+  isClosed: boolean;
   updatedAt: string;
 }
 
@@ -157,6 +159,8 @@ const PROJECT_SUMMARY = `id name updatedAt userId statusId
   user { displayName }
   users { user { id displayName } }`;
 
+export const isStandbyTitle = (title: string) => /stand\s*-?\s*by/i.test(title);
+
 function toProjectSummary(p: any): JarviProjectSummary {
   return {
     id: p.id,
@@ -168,15 +172,17 @@ function toProjectSummary(p: any): JarviProjectSummary {
     assigneeNames: (p.users ?? []).map((u: any) => (u.user?.displayName ?? '').trim()).filter(Boolean),
     statusTitle: p.status?.title ?? '',
     isArchived: Boolean(p.status?.isArchived),
+    isClosed: Boolean(p.status?.isArchived) && !(isStandbyTitle(p.status?.title ?? '') && !config.STANDBY_CLOSES_SHARE),
     updatedAt: p.updatedAt,
   };
 }
 
-/** Projets de recrutement ouverts (non archivés, non en stand-by). */
+/** Projets de recrutement ouverts (non archivés ; les projets en stand-by en font partie sauf si STANDBY_CLOSES_SHARE). */
 export async function fetchOpenProjects(): Promise<JarviProjectSummary[]> {
+  const standby = config.STANDBY_CLOSES_SHARE ? '' : `, { status: { title: { _ilike: "%stand%by%" } } }`;
   const data = await gql<{ projects: any[] }>(`query openProjects {
     projects(
-      where: { deletedAt: { _is_null: true }, isMadeForRecruitment: { _eq: true }, _or: [{ statusId: { _is_null: true } }, { status: { isArchived: { _eq: false } } }] }
+      where: { deletedAt: { _is_null: true }, isMadeForRecruitment: { _eq: true }, _or: [{ statusId: { _is_null: true } }, { status: { isArchived: { _eq: false } } }${standby}] }
       order_by: { updatedAt: desc }
       limit: 1500
     ) { ${PROJECT_SUMMARY} }

@@ -30,12 +30,25 @@ export function button(url: string, label: string): string {
   return `<p style="margin:24px 0"><a href="${escapeHtml(url)}" style="display:inline-block;background:#D71F2B;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px">${escapeHtml(label)}</a></p>`;
 }
 
-export async function sendMail(opts: { to: string; subject: string; title: string; html: string; replyTo?: string }): Promise<void> {
+/**
+ * Expéditeur des emails adressés aux clients au nom d'un consultant.
+ * MAIL_SEND_AS_CONSULTANT=true : depuis l'adresse du consultant (le service d'envoi doit être autorisé pour le domaine).
+ * Sinon : depuis MAIL_FROM, affiché au nom du consultant, et les réponses arrivent chez le consultant.
+ */
+export function consultantSender(name: string, email: string | null | undefined): { from?: string; replyTo?: string } {
+  if (!email) return {};
+  const cleanName = name.replace(/["<>]/g, '').trim();
+  if (config.MAIL_SEND_AS_CONSULTANT) return { from: `"${cleanName}" <${email}>`, replyTo: email };
+  const address = /<([^>]+)>/.exec(config.MAIL_FROM)?.[1] ?? config.MAIL_FROM;
+  return { from: `"${cleanName} – Effektiv" <${address}>`, replyTo: email };
+}
+
+export async function sendMail(opts: { to: string; subject: string; title: string; html: string; replyTo?: string; from?: string }): Promise<void> {
   const html = layout(opts.title, opts.html);
   if (!transport) {
     const links = [...opts.html.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'));
-    console.log(`[mail] (SMTP non configuré) À : ${opts.to} — ${opts.subject}\n${opts.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\nLiens : ${links.join(' ')}`);
+    console.log(`[mail] (SMTP non configuré) De : ${opts.from ?? config.MAIL_FROM} — À : ${opts.to} — ${opts.subject}\n${opts.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}\nLiens : ${links.join(' ')}`);
     return;
   }
-  await transport.sendMail({ from: config.MAIL_FROM, to: opts.to, subject: opts.subject, html, replyTo: opts.replyTo });
+  await transport.sendMail({ from: opts.from ?? config.MAIL_FROM, to: opts.to, subject: opts.subject, html, replyTo: opts.replyTo });
 }

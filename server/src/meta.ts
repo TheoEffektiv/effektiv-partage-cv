@@ -55,6 +55,14 @@ export async function stages() {
   return stagesCache.value;
 }
 
+/** Le statut donné et tous ceux qui le suivent dans le même groupe (ex. Envoyé au client → Présentation → Proposition → Recruté). */
+export function stageWithFollowing(list: Stage[], id: string): string[] {
+  const start = list.findIndex((s) => s.id === id);
+  if (start < 0) return [];
+  const group = list[start].group;
+  return list.slice(start).filter((s) => s.group === group).map((s) => s.id);
+}
+
 export async function stageTitle(id: string): Promise<string> {
   return (await stages()).all.get(id) ?? '';
 }

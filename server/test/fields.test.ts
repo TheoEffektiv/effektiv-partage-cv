@@ -87,3 +87,26 @@ test('seule une validation (ou une demande de rencontre) déclenche « Présenta
   assert.equal(isValidation('meet', 'validated'), false); // déjà validé : pas de seconde présentation
   assert.equal(isValidation(null, null), false);          // simple note
 });
+
+test('statuts suivants, heure de Paris et expéditeur au nom du consultant', async () => {
+  const { stageWithFollowing } = await import('../src/meta.ts');
+  const stages = [
+    { id: 'a', title: 'Contacté', group: 'En process' },
+    { id: 'x', title: 'Relancé', group: 'En sourcing' },
+    { id: 'b', title: 'Envoyé au client', group: 'En process' },
+    { id: 'c', title: 'Présentation', group: 'En process' },
+    { id: 'r', title: 'Refusé', group: 'Autres' },
+    { id: 'd', title: 'Recruté', group: 'En process' },
+  ];
+  assert.deepEqual(stageWithFollowing(stages, 'b'), ['b', 'c', 'd']);
+
+  const { parisNow } = await import('../src/notify.ts');
+  assert.deepEqual(parisNow(new Date('2026-12-15T07:30:00Z')), { date: '2026-12-15', hour: 8 });
+  assert.deepEqual(parisNow(new Date('2026-07-01T22:30:00Z')), { date: '2026-07-02', hour: 0 });
+
+  const { consultantSender } = await import('../src/mailer.ts');
+  assert.deepEqual(consultantSender('Théo Lemardeley', 'theo@effektiv.fr'), {
+    from: '"Théo Lemardeley – Effektiv" <recrutement@effektiv.fr>',
+    replyTo: 'theo@effektiv.fr',
+  });
+});

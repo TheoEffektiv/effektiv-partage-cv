@@ -4,6 +4,7 @@ import { publish } from './events.js';
 import * as jarvi from './jarvi.js';
 import * as meta from './meta.js';
 import { flushOutbox } from './history.js';
+import { notifyNewProfiles, sendDailyDigests } from './notify.js';
 
 /**
  * Synchronisation avec Jarvi, toutes les SYNC_INTERVAL_SECONDS (2 minutes par défaut) :
@@ -20,12 +21,15 @@ interface ShareRow {
   stage_ids: string[];
   enabled: boolean;
   project_closed: boolean;
+  last_synced_at: Date | null;
 }
 
 let running = false;
 
+const isStale = (last: Date | null) => !last || Date.now() - new Date(last).getTime() > config.FULL_REFRESH_MINUTES * 60_000;
+
 export async function syncShare(shareId: string): Promise<void> {
-  const share = await one<ShareRow>('SELECT id, jarvi_project_id, stage_ids, enabled, project_closed FROM shares WHERE id = $1', [shareId]);
+  const share = await one<ShareRow>('SELECT id, jarvi_project_id, stage_ids, enabled, project_closed, last_synced_at FROM shares WHERE id = $1', [shareId]);
   if (!share) return;
   const fetched = share.enabled && !share.project_closed ? await jarvi.fetchSharedCandidates(share.jarvi_project_id, share.stage_ids) : [];
   const hidden = new Set(
@@ -33,6 +37,11 @@ export async function syncShare(shareId: string): Promise<void> {
   );
   const visible = fetched.filter((c) => !hidden.has(c.profileId));
   const titles = await Promise.all(visible.map((c) => meta.stageTitle(c.stageId)));
+  // Profils jamais montrés à ce client : un profil qui sort puis revient n'est pas « nouveau ».
+  const seen = new Set(
+    (await query<{ jarvi_profile_id: string }>('SELECT jarvi_profile_id FROM anon_numbers WHERE share_id = $1', [shareId])).map((r) => r.jarvi_profile_id),
+  );
+  const newIds = visible.filter((c) => !seen.has(c.profileId)).map((c) => c.profileId);
 
   await tx(async (db) => {
     const ids = visible.map((c) => c.profileId);
@@ -56,6 +65,7 @@ export async function syncShare(shareId: string): Promise<void> {
     await db.query('UPDATE shares SET last_synced_at = now() WHERE id = $1', [shareId]);
   });
   publish(`share:${shareId}`, { type: 'candidates' });
+  await notifyNewProfiles(shareId, newIds).catch((e) => console.error('[notify]', (e as Error).message));
 }
 
 async function syncContacts(shares: { id: string; jarvi_project_id: string }[]): Promise<void> {
@@ -90,14 +100,14 @@ export async function runSync(): Promise<void> {
   running = true;
   const startedAt = new Date().toISOString();
   try {
-    const shares = await query<ShareRow>('SELECT id, jarvi_project_id, stage_ids, enabled, project_closed FROM shares WHERE enabled');
+    const shares = await query<ShareRow>('SELECT id, jarvi_project_id, stage_ids, enabled, project_closed, last_synced_at FROM shares WHERE enabled');
     if (shares.length) {
       // 1. État des projets
       const projects = new Map((await jarvi.fetchProjects(shares.map((s) => s.jarvi_project_id))).map((p) => [p.id, p]));
       const reopened: string[] = [];
       for (const s of shares) {
         const p = projects.get(s.jarvi_project_id);
-        const closed = !p || p.deleted || p.isArchived;
+        const closed = !p || p.deleted || p.isClosed;
         if (closed !== s.project_closed) {
           await query('UPDATE shares SET project_closed = $2, updated_at = now() WHERE id = $1', [s.id, closed]);
           if (!closed) reopened.push(s.id);
@@ -117,7 +127,8 @@ export async function runSync(): Promise<void> {
       for (const s of shares) {
         if (s.project_closed) {
           await query('DELETE FROM candidates WHERE share_id = $1', [s.id]);
-        } else if (changed.has(s.jarvi_project_id) || reopened.includes(s.id)) {
+        } else if (changed.has(s.jarvi_project_id) || reopened.includes(s.id) || isStale(s.last_synced_at)) {
+          // isStale : relecture complète régulière, pour les fiches modifiées sans changement de statut (CV, rapport, salaire…).
           await syncShare(s.id);
         }
       }
@@ -128,6 +139,8 @@ export async function runSync(): Promise<void> {
     );
     // 3. Retours clients à écrire dans Jarvi
     await flushOutbox();
+    // 4. Récapitulatif quotidien des consultants
+    await sendDailyDigests().catch((e) => console.error('[digest]', (e as Error).message));
   } catch (err) {
     console.error('[sync] échec :', (err as Error).message);
   } finally {

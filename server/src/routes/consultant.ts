@@ -6,7 +6,7 @@ import { one, query, tx } from '../db.js';
 import { publish } from '../events.js';
 import { defaultFields, fieldCatalog, fileAllowed, projectCandidate } from '../fields.js';
 import * as jarvi from '../jarvi.js';
-import { button, escapeHtml, sendMail } from '../mailer.js';
+import { button, consultantSender, escapeHtml, sendMail } from '../mailer.js';
 import * as meta from '../meta.js';
 import { syncContactsOf, syncShare } from '../sync.js';
 import { addActivity, listComments, listFeedback } from '../service.js';
@@ -23,11 +23,11 @@ async function catalog() {
   return fieldCatalog(await meta.profileFields());
 }
 
-/** Statuts proposés par défaut lors d'un premier partage. */
+/** Statuts proposés par défaut lors d'un premier partage : « Envoyé au client » et tous les statuts qui le suivent. */
 async function defaultStageIds(): Promise<string[]> {
   const { shareable } = await meta.stages();
-  const wanted = ['envoyé au client', 'présentation'];
-  return shareable.filter((s) => wanted.includes(s.title.toLowerCase())).map((s) => s.id);
+  const first = shareable.find((s) => s.title.toLowerCase() === 'envoyé au client');
+  return first ? meta.stageWithFollowing(shareable, first.id) : [];
 }
 
 const uuid = z.string().uuid();
@@ -96,7 +96,7 @@ export async function consultantRoutes(app: FastifyInstance) {
       project,
       share: share
         ? { id: share.id, enabled: share.enabled, anonymous: share.anonymous, stageIds: share.stage_ids, fields: share.fields, projectClosed: share.project_closed, ownerName: share.owner_name, lastSyncedAt: share.last_synced_at }
-        : { id: null, enabled: false, anonymous: false, stageIds: await defaultStageIds(), fields: defaultFields(cat), projectClosed: project.isArchived, ownerName: null, lastSyncedAt: null },
+        : { id: null, enabled: false, anonymous: false, stageIds: await defaultStageIds(), fields: defaultFields(cat), projectClosed: project.isClosed, ownerName: null, lastSyncedAt: null },
       candidates: all.map((c) => ({
         ...c,
         stageTitle: stageTitles.get(c.stageId) ?? '',
@@ -134,7 +134,7 @@ export async function consultantRoutes(app: FastifyInstance) {
            anonymous = EXCLUDED.anonymous, stage_ids = EXCLUDED.stage_ids, fields = EXCLUDED.fields,
            project_closed = EXCLUDED.project_closed, updated_at = now()
          RETURNING id`,
-        [projectId, project.name, project.companyName, s.subject, s.displayName, user?.email ?? '', body.enabled, body.anonymous, body.stageIds, body.fields, project.isArchived || project.deleted],
+        [projectId, project.name, project.companyName, s.subject, s.displayName, user?.email ?? '', body.enabled, body.anonymous, body.stageIds, body.fields, project.isClosed || project.deleted],
       );
       const id = res.rows[0].id as string;
       await db.query('DELETE FROM share_hidden_profiles WHERE share_id = $1', [id]);
@@ -167,7 +167,7 @@ export async function consultantRoutes(app: FastifyInstance) {
     const firstName = (contact.name || '').split(' ')[0];
     await sendMail({
       to: contact.email,
-      replyTo: share.owner_email || undefined,
+      ...consultantSender(s.displayName, (await meta.users()).find((u) => u.id === s.subject)?.email ?? share.owner_email),
       subject: `Vos candidats pour le poste « ${share.project_name} »`,
       title: `Bonjour ${escapeHtml(firstName)},`,
       html: `<p>${escapeHtml(s.displayName)}, de chez Effektiv, vous invite à découvrir les profils sélectionnés pour le poste <strong>${escapeHtml(share.project_name)}</strong>.</p>
@@ -176,7 +176,7 @@ ${button(link, 'Voir les candidats')}
 <p style="font-size:13px;color:#5C5A56">Ce lien personnel est valable ${INVITE_LINK_DAYS} jours. Ensuite, demandez un nouveau lien depuis la page de connexion avec votre adresse email.</p>`,
     });
     await query(`UPDATE share_contacts SET invited_at = now() WHERE id = $1`, [contact.id]);
-    await addActivity(share, null, s.displayName, `a invité ${contact.name || contact.email}`);
+    await addActivity(share, null, s.displayName, `a invité ${contact.name || contact.email}`, 'consultant');
     return { ok: true };
   });
 
@@ -186,7 +186,7 @@ ${button(link, 'Voir les candidats')}
     const share = await shareOf(projectId);
     if (!share) return reply.code(404).send({ error: 'Partage introuvable' });
     const contact = await one(`UPDATE share_contacts SET invited_at = NULL WHERE share_id = $1 AND jarvi_profile_id = $2 RETURNING name, email`, [share.id, contactId]);
-    if (contact) await addActivity(share, null, sessionOf(req).displayName, `a retiré l'accès de ${contact.name || contact.email}`);
+    if (contact) await addActivity(share, null, sessionOf(req).displayName, `a retiré l'accès de ${contact.name || contact.email}`, 'consultant');
     publish(`share:${share.id}`, { type: 'share' });
     return { ok: true };
   });
@@ -227,12 +227,13 @@ ${button(link, 'Voir les candidats')}
       share.id, profileId, s.subject, `${s.displayName} (Effektiv)`, body,
     ]);
     const candidateName = share.anonymous ? `Candidat n° ${cand.anon_number}` : `${cand.data.firstName} ${cand.data.lastName}`;
-    await addActivity(share, profileId, s.displayName, `a répondu sur ${candidateName}`);
+    await addActivity(share, profileId, s.displayName, `a répondu sur ${candidateName}`, 'consultant');
     const contacts = await query(`SELECT email FROM share_contacts WHERE share_id = $1 AND attached AND invited_at IS NOT NULL`, [share.id]);
+    const senderEmail = (await meta.users()).find((u) => u.id === s.subject)?.email ?? share.owner_email;
     for (const c of contacts) {
       await sendMail({
         to: c.email,
-        replyTo: share.owner_email || undefined,
+        ...consultantSender(s.displayName, senderEmail),
         subject: `Nouveau message d'Effektiv sur ${candidateName}`,
         title: `Nouveau message sur ${escapeHtml(candidateName)}`,
         html: `<p><strong>${escapeHtml(s.displayName)}</strong> : ${escapeHtml(body)}</p>${button(`${publicUrl}/client`, 'Voir la discussion')}`,

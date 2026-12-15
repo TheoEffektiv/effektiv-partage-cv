@@ -7,8 +7,16 @@ export const DECISION_LABELS: Record<string, string> = {
   refused: 'Refusé',
 };
 
-export async function addActivity(share: { id: string; owner_user_id: string }, profileId: string | null, actorName: string, summary: string): Promise<void> {
-  await query(`INSERT INTO activity (share_id, jarvi_profile_id, actor_name, summary) VALUES ($1, $2, $3, $4)`, [share.id, profileId, actorName, summary]);
+export async function addActivity(
+  share: { id: string; owner_user_id: string },
+  profileId: string | null,
+  actorName: string,
+  summary: string,
+  actorKind: 'client' | 'consultant' = 'client',
+): Promise<void> {
+  await query(`INSERT INTO activity (share_id, jarvi_profile_id, actor_name, summary, actor_kind) VALUES ($1, $2, $3, $4, $5)`, [
+    share.id, profileId, actorName, summary, actorKind,
+  ]);
   publish(`share:${share.id}`, { type: 'activity' });
   publish(`consultant:${share.owner_user_id}`, { type: 'activity' });
 }

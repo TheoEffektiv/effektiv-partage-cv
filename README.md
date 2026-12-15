@@ -2,10 +2,15 @@
 
 Plateforme qui permet aux consultants d'Effektiv de partager des profils candidats avec leurs clients, à partir des projets de recrutement Jarvi.
 
+- **Emails envoyés** :
+  - au client, au nom du consultant (les réponses arrivent chez le consultant) : invitation, nouveaux profils partagés (un email groupé), réponse du consultant à un commentaire ;
+  - depuis recrutement@effektiv.fr : liens de connexion, récapitulatif quotidien des consultants (à 8 h, réglable avec DIGEST_HOUR).
+  - Avec MAIL_SEND_AS_CONSULTANT=true, les emails aux clients partent directement de l'adresse du consultant : le service d'envoi doit alors être autorisé pour tout le domaine effektiv.fr.
+- **Mise à jour** : Jarvi est vérifié toutes les 2 minutes (changements de statut) et toutes les fiches partagées sont relues chaque heure (FULL_REFRESH_MINUTES). Un projet en stand-by reste visible chez le client (STANDBY_CLOSES_SHARE=false) ; un projet archivé ne l'est plus.
 - **Côté consultant** : pour chaque projet Jarvi, il choisit les statuts à partager, masque au besoin certains profils, choisit les informations visibles (avec un mode anonyme) et invite par email les contacts clients rattachés au projet.
 - **Côté client** : connexion par lien magique (sans mot de passe). Le client consulte les profils, les note de 1 à 5, les valide, les refuse avec un motif, demande à les rencontrer (date d'entretien, disponibilités) et commente. Ses collègues voient ses avis.
 - **Temps réel** : les écrans se mettent à jour instantanément. Les nouveaux candidats d'un statut partagé apparaissent chez le client en moins de 2 minutes.
-- **Retour dans Jarvi** : chaque décision et chaque commentaire du client est écrit dans l'historique du candidat (interaction « Présentation Client » quand le client valide ou veut rencontrer le profil, ce qui déclenche l'automatisation Jarvi de passage au statut Présentation ; interaction « Autres » pour les refus, notes et commentaires, qui ne déclenche rien), et le consultant reçoit un email.
+- **Retour dans Jarvi** : chaque décision et chaque commentaire du client est écrit dans l'historique du candidat (interaction « Présentation Client » quand le client valide ou veut rencontrer le profil, ce qui déclenche l'automatisation Jarvi de passage au statut Présentation ; interaction « Autres » pour les refus, notes et commentaires, qui ne déclenche rien). Le consultant reçoit chaque matin un récapitulatif des retours de ses clients.
 - **Fermeture automatique** : dès qu'un projet passe en « Archivé », « Terminé » ou « Standby » dans Jarvi, le client ne voit plus rien.
 
 ## Architecture

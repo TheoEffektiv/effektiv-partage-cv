@@ -1,13 +1,11 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { publicUrl } from '../config.js';
 import { requireKind, sessionOf } from '../auth.js';
 import { one, query } from '../db.js';
 import { publish } from '../events.js';
 import { fieldCatalog, fileAllowed, pickCv, projectCandidate } from '../fields.js';
 import { enqueueHistory } from '../history.js';
 import * as jarvi from '../jarvi.js';
-import { button, escapeHtml, sendMail } from '../mailer.js';
 import * as meta from '../meta.js';
 import { addActivity, DECISION_LABELS, listComments, listFeedback } from '../service.js';
 
@@ -150,7 +148,6 @@ export async function clientRoutes(app: FastifyInstance) {
     if (!lines.length) return { ok: true };
 
     const candidateName = share.anonymous ? `Candidat n° ${cand.anon_number}` : `${cand.data.firstName} ${cand.data.lastName}`.trim();
-    const realName = `${cand.data.firstName} ${cand.data.lastName}`.trim();
     await addActivity(share, profileId, share.contact_name || s.subject, `${lines.join(' · ')} — ${candidateName}`);
     await enqueueHistory({
       profileId,
@@ -163,17 +160,7 @@ export async function clientRoutes(app: FastifyInstance) {
       kind: isValidation(body.decision, before?.decision ?? null) ? 'validated' : 'other',
       occurredAt: new Date().toISOString(),
     });
-    // Le consultant est prévenu par email des décisions (pas des simples changements de note).
-    const important = lines.some((l) => !l.startsWith('Note :'));
-    if (important && share.owner_email) {
-      await sendMail({
-        to: share.owner_email,
-        subject: `${share.contact_name || 'Votre client'} – ${realName} : ${lines[0]}`,
-        title: `Retour client sur ${escapeHtml(realName)}`,
-        html: `<p><strong>${escapeHtml(share.contact_name || s.subject)}</strong> (${escapeHtml(share.company_name)}) · projet ${escapeHtml(share.project_name)}</p>
-<ul>${lines.map((l) => `<li>${escapeHtml(l)}</li>`).join('')}</ul>${button(`${publicUrl}/consultant?projet=${share.jarvi_project_id}`, 'Ouvrir le projet')}`,
-      }).catch((e) => console.error('[mail]', e.message));
-    }
+    // Le consultant retrouve ce retour dans son récapitulatif quotidien (notify.ts) et en direct dans son espace.
     return { ok: true };
   });
 
@@ -191,7 +178,6 @@ export async function clientRoutes(app: FastifyInstance) {
       shareId, profileId, share.contact_id, author, body,
     ]);
     const candidateName = share.anonymous ? `Candidat n° ${cand.anon_number}` : `${cand.data.firstName} ${cand.data.lastName}`.trim();
-    const realName = `${cand.data.firstName} ${cand.data.lastName}`.trim();
     await addActivity(share, profileId, author, `a commenté ${candidateName} : « ${body.slice(0, 140)} »`);
     await enqueueHistory({
       profileId,
@@ -203,14 +189,6 @@ export async function clientRoutes(app: FastifyInstance) {
       lines: [`Commentaire : ${body}`],
       occurredAt: new Date().toISOString(),
     });
-    if (share.owner_email) {
-      await sendMail({
-        to: share.owner_email,
-        subject: `${author} a commenté ${realName}`,
-        title: `Nouveau commentaire sur ${escapeHtml(realName)}`,
-        html: `<p><strong>${escapeHtml(author)}</strong> (${escapeHtml(share.company_name)}) : ${escapeHtml(body)}</p>${button(`${publicUrl}/consultant?projet=${share.jarvi_project_id}`, 'Répondre')}`,
-      }).catch((e) => console.error('[mail]', e.message));
-    }
     publish(`share:${shareId}`, { type: 'comment', profileId });
     return { comments: await listComments(shareId, profileId) };
   });
