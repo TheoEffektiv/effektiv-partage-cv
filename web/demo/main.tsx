@@ -6,7 +6,7 @@ import './demo.css';
 import { nav } from '../src/api';
 import { ConsultantApp } from '../src/pages/Consultant';
 import { ClientApp } from '../src/pages/Client';
-import { canOpenFile, digestPreview, mails, onDemoChange, resetDemo, simulateJarviMove } from './mock';
+import { canOpenFile, digestPreview, mails, onDemoChange, resetDemo, simulateJarviMove, demoLabel, clientName } from './mock';
 
 type View = 'consultant' | 'client';
 
@@ -48,13 +48,13 @@ function Demo() {
   return (
     <>
       <div className="demo-bar">
-        <strong>Démonstration · données fictives</strong>
+        <strong>{demoLabel}</strong>
         <div className="demo-tabs" role="tablist">
           <button role="tab" aria-selected={view === 'consultant'} className={view === 'consultant' ? 'on' : ''} onClick={() => go('consultant')}>
             Espace consultant
           </button>
           <button role="tab" aria-selected={view === 'client'} className={view === 'client' ? 'on' : ''} onClick={() => go('client')}>
-            Espace client · Claire Dupont
+            Espace client · {clientName()}
           </button>
         </div>
         <div className="demo-actions">
